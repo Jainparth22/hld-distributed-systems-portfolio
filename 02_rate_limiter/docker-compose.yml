@@ -1,0 +1,14 @@
+# Two limiter instances sharing one Redis: one quota across ports 8002 and 8012.
+services:
+  redis:
+    image: redis:7-alpine
+  limiter-a:
+    build: .
+    environment: { REDIS_URL: "redis://redis:6379/0" }
+    ports: ["8002:8002"]
+    depends_on: [redis]
+  limiter-b:
+    build: .
+    environment: { REDIS_URL: "redis://redis:6379/0" }
+    ports: ["8012:8002"]
+    depends_on: [redis]
