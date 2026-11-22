@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ticket Booking — Distributed Systems</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0f0508; --surface:#18080e; --border:#3a1020; --accent:#f43f5e;
+          --accent2:#fb7185; --text:#e2e8f0; --muted:#64748b; --success:#10b981; --error:#ef4444; --warn:#f59e0b; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+  header { background:linear-gradient(135deg,#1a0008 0%,#2a0510 100%);
+    border-bottom:1px solid var(--border); padding:20px 32px; }
+  .badge { background:var(--accent); color:#fff; font-size:11px; font-weight:700;
+    padding:3px 10px; border-radius:20px; letter-spacing:1px; display:inline-block; margin-bottom:6px; }
+  header h1 { font-size:22px; font-weight:700; }
+  header p  { font-size:13px; color:var(--muted); }
+
+  .container { max-width:1150px; margin:0 auto; padding:28px 24px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+  .card-header { padding:14px 16px; border-bottom:1px solid var(--border); font-size:13px; font-weight:600; color:var(--accent2); display:flex; align-items:center; gap:8px; }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--accent); box-shadow:0 0 8px var(--accent); animation:pulse 2s infinite; }
+  .pad { padding:16px; }
+
+  label { display:block; font-size:12px; color:var(--muted); margin-bottom:5px; }
+  input, select { width:100%; padding:9px 12px; background:var(--bg); border:1px solid var(--border);
+    border-radius:8px; color:var(--text); font-size:12px; font-family:inherit; outline:none; }
+  input:focus, select:focus { border-color:var(--accent); }
+  .input-row { margin-bottom:10px; }
+
+  button { padding:9px 18px; border:none; border-radius:8px; font-family:inherit;
+    font-size:12px; font-weight:600; cursor:pointer; transition:all .2s; }
+  .btn-p { background:var(--accent); color:#fff; }
+  .btn-p:hover { background:var(--accent2); }
+  .btn-s { padding:6px 12px; font-size:11px; background:#3a1020; color:var(--text); }
+  .btn-s:hover { background:var(--accent); color:#fff; }
+  .btn-row { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+
+  /* Seat map */
+  .seat-map { display:grid; grid-template-columns:repeat(5, 1fr); gap:8px; padding:16px; }
+  .seat { aspect-ratio:1; border-radius:8px; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; cursor:pointer; transition:all .2s; border:2px solid transparent;
+    font-size:10px; font-weight:600; position:relative; }
+  .seat.available { background:#1a0a14; border-color:var(--border); color:var(--muted); }
+  .seat.available:hover { border-color:var(--accent); color:var(--accent); transform:scale(1.05); box-shadow:0 0 12px var(--accent)44; }
+  .seat.held     { background:#3a1020; border-color:var(--warn); color:var(--warn); cursor:not-allowed; }
+  .seat.booked   { background:#1a4030; border-color:var(--success); color:var(--success); cursor:not-allowed; }
+  .seat.selected { background:var(--accent); border-color:var(--accent); color:#fff; box-shadow:0 0 12px var(--accent)66; }
+  .seat-id { font-family:'JetBrains Mono',monospace; font-size:9px; }
+  .seat-price { font-size:8px; opacity:.8; }
+  .seat-timer { font-size:8px; position:absolute; bottom:2px; color:var(--warn); }
+
+  /* Booking steps */
+  .step-bar { display:flex; align-items:center; gap:0; margin-bottom:20px; }
+  .step { padding:8px 16px; font-size:11px; font-weight:600; background:var(--bg); border:1px solid var(--border); flex:1; text-align:center; }
+  .step:first-child { border-radius:8px 0 0 8px; }
+  .step:last-child  { border-radius:0 8px 8px 0; }
+  .step.active { background:#3a1020; border-color:var(--accent); color:var(--accent2); }
+  .step.done   { background:#064e3b; border-color:var(--success); color:#6ee7b7; }
+
+  .response-box { background:var(--bg); border:1px solid var(--border); border-radius:8px;
+    padding:12px; font-family:'JetBrains Mono',monospace; font-size:11px; color:#94a3b8;
+    white-space:pre-wrap; max-height:240px; overflow-y:auto; min-height:60px; }
+  .response-box.ok   { border-color:var(--success); color:#6ee7b7; }
+  .response-box.err  { border-color:var(--error);   color:#fca5a5; }
+  .response-box.warn { border-color:var(--warn);    color:#fcd34d; }
+
+  /* Saga log */
+  .saga-step { display:flex; align-items:center; gap:8px; padding:6px 0; font-size:12px; border-bottom:1px solid var(--border); }
+  .saga-step:last-child { border:none; }
+  .saga-icon { width:20px; height:20px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:10px; flex-shrink:0; }
+  .saga-ok  { background:#064e3b; color:#6ee7b7; }
+  .saga-err { background:#7f1d1d; color:#fca5a5; }
+
+  .concept-chip { display:inline-block; padding:2px 8px; border-radius:4px; font-size:10px;
+    font-weight:500; margin:2px; background:#3a1020; color:var(--accent2); border:1px solid var(--border); }
+
+  .stats-row { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:16px; }
+  .stat { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px; text-align:center; }
+  .stat .v { font-size:22px; font-weight:700; color:var(--accent2); }
+  .stat .k { font-size:10px; color:var(--muted); margin-top:2px; text-transform:uppercase; letter-spacing:.5px; }
+
+  @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.4} }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)} }
+</style>
+</head>
+<body>
+<header>
+  <div class="badge">HLD</div>
+  <h1>🎟️ Ticket Booking System</h1>
+  <p>TOCTOU · Optimistic/Pessimistic Locking · Seat Holds · Idempotency · Saga Pattern</p>
+</header>
+
+<div class="container">
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="stat"><div class="v" id="s-bookings">0</div><div class="k">Bookings</div></div>
+    <div class="stat"><div class="v" id="s-conflicts">0</div><div class="k">OCC Conflicts</div></div>
+    <div class="stat"><div class="v" id="s-charged">₹0</div><div class="k">Total Charged</div></div>
+  </div>
+
+  <div class="grid">
+    <!-- Left: Seat map + booking form -->
+    <div style="display:flex;flex-direction:column;gap:14px;">
+      <!-- Event selector -->
+      <div class="card">
+        <div class="card-header"><span class="dot"></span>Events</div>
+        <div class="pad">
+          <div class="input-row">
+            <label>Select Event</label>
+            <select id="event-select" onchange="loadSeats()">
+              <option value="">Loading...</option>
+            </select>
+          </div>
+          <div id="event-meta" style="font-size:11px; color:var(--muted);"></div>
+        </div>
+      </div>
+
+      <!-- Seat map -->
+      <div class="card">
+        <div class="card-header"><span class="dot"></span>Seat Map
+          <span style="font-size:10px;color:var(--muted);margin-left:auto;">Click to select</span>
+        </div>
+        <div class="seat-map" id="seat-map">
+          <div style="grid-column:span 5;text-align:center;color:var(--muted);font-size:12px;padding:20px;">Select event above</div>
+        </div>
+        <div style="padding:0 16px 12px; display:flex; gap:12px; font-size:11px; color:var(--muted);">
+          <span>⬜ Available</span><span style="color:var(--warn)">🟡 Held</span><span style="color:var(--success)">🟢 Booked</span>
+        </div>
+      </div>
+
+      <!-- Booking form -->
+      <div class="card">
+        <div class="card-header"><span class="dot"></span>Book Selected Seat</div>
+        <div class="pad">
+          <!-- Step indicator -->
+          <div class="step-bar">
+            <div class="step active" id="step-1">1. Hold</div>
+            <div class="step" id="step-2">2. Confirm</div>
+            <div class="step" id="step-3">3. Done</div>
+          </div>
+
+          <div class="input-row">
+            <label>Selected Seat</label>
+            <input id="sel-seat" readonly placeholder="Click a seat on the map" style="color:var(--accent2);cursor:default;">
+          </div>
+          <div class="input-row">
+            <label>User ID</label>
+            <input id="user-id" value="user_parth" placeholder="user_parth">
+          </div>
+          <div class="input-row">
+            <label>Locking Strategy</label>
+            <select id="locking">
+              <option value="optimistic">Optimistic (OCC — version column)</option>
+              <option value="pessimistic">Pessimistic (database write lock)</option>
+            </select>
+          </div>
+          <div class="input-row">
+            <label>Hold Duration</label>
+            <select id="ttl">
+              <option value="30">30 seconds (demo)</option>
+              <option value="300">5 minutes</option>
+            </select>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn-p" onclick="holdSeat()">🔒 Step 1: Hold Seat</button>
+          </div>
+
+          <div class="input-row" style="margin-top:14px;">
+            <label>Hold ID (auto-filled)</label>
+            <input id="hold-id" readonly placeholder="Auto-filled after hold">
+          </div>
+          <div class="input-row">
+            <label>Idempotency Key</label>
+            <input id="idem-key" placeholder="Auto-generated or paste yours">
+          </div>
+          <div class="btn-row">
+            <button class="btn-p" onclick="confirmBooking()">💳 Step 2: Confirm + Pay</button>
+            <button class="btn-s" onclick="cancelHold()">Cancel Hold</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Response + Saga + Concepts -->
+    <div style="display:flex;flex-direction:column;gap:14px;">
+      <!-- Response -->
+      <div class="card">
+        <div class="card-header"><span class="dot"></span>API Response</div>
+        <div class="pad">
+          <div class="response-box" id="api-resp">Select a seat and click Hold...</div>
+        </div>
+      </div>
+
+      <!-- Saga log -->
+      <div class="card">
+        <div class="card-header"><span class="dot"></span>Saga Execution Log</div>
+        <div class="pad" id="saga-log">
+          <div style="color:var(--muted);font-size:12px;">Saga steps appear here after confirm...</div>
+        </div>
+      </div>
+
+      <!-- Bookings list -->
+      <div class="card">
+        <div class="card-header"><span class="dot"></span>Confirmed Bookings</div>
+        <div style="max-height:200px;overflow-y:auto;" id="bookings-list">
+          <div style="padding:20px;text-align:center;color:var(--muted);font-size:12px;">No bookings yet</div>
+        </div>
+        <div style="padding:10px 16px;border-top:1px solid var(--border);">
+          <button class="btn-s" onclick="loadBookings()">Refresh</button>
+          <button class="btn-s" style="margin-left:6px;" onclick="raceTest()">⚡ Simulate Race Condition</button>
+        </div>
+      </div>
+
+      <!-- Concepts -->
+      <div class="card">
+        <div class="card-header"><span class="dot"></span>Concepts</div>
+        <div class="pad">
+          <span class="concept-chip">TOCTOU Prevention</span>
+          <span class="concept-chip">Optimistic Locking</span>
+          <span class="concept-chip">Pessimistic Locking</span>
+          <span class="concept-chip">OCC Version Column</span>
+          <span class="concept-chip">Seat Hold + TTL</span>
+          <span class="concept-chip">Idempotency Keys</span>
+          <span class="concept-chip">Saga Pattern</span>
+          <span class="concept-chip">Compensation Txn</span>
+          <span class="concept-chip">Double-Booking Prevention</span>
+          <span class="concept-chip">Background Expiry Worker</span>
+
+          <div style="margin-top:14px;padding:12px;background:var(--bg);border-radius:8px;font-size:11px;line-height:1.8;color:var(--muted);">
+            <strong style="color:var(--text);">🎯 Interview: The hard scenario</strong><br>
+            Two users race for the last seat.<br>
+            <strong style="color:var(--accent2);">OCC:</strong> the second UPDATE matches no row (stale version) → 409 Conflict.<br>
+            <strong style="color:var(--accent2);">Saga compensation:</strong> if payment fails → release seat automatically.<br>
+            <strong style="color:var(--accent2);">Idempotency:</strong> retrying with the same key returns the same booking, with no second charge. Payments are simulated.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '';
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let selectedSeat = null, selectedVersion = null, currentHoldId = null;
+
+async function api(method, path, body) {
+  const o = { method, headers:{'Content-Type':'application/json'} };
+  if (body) o.body = JSON.stringify(body);
+  const r = await fetch(API+path, o);
+  return r.json();
+}
+function gid(id) { return document.getElementById(id); }
+function fmt(o) { return JSON.stringify(o, null, 2); }
+
+function setResp(data, cls) {
+  const el = gid('api-resp');
+  el.textContent = fmt(data);
+  el.className = 'response-box ' + (cls||'');
+}
+
+async function loadEvents() {
+  const events = await api('GET', '/api/events');
+  const sel = gid('event-select');
+  sel.innerHTML = '';
+  events.forEach(e => {
+    const opt = document.createElement('option');
+    opt.value = e.event_id;
+    opt.textContent = `${e.name} — ${e.available} available`;
+    sel.appendChild(opt);
+  });
+  if (events.length) {
+    updateEventMeta(events[0]);
+    loadSeats();
+  }
+}
+
+function updateEventMeta(e) {
+  gid('event-meta').innerHTML = `
+    <span style="color:var(--success)">✓ ${e.available} available</span> ·
+    <span style="color:var(--warn)">⏳ ${e.held} held</span> ·
+    <span style="color:var(--muted)">✗ ${e.booked} booked</span>
+  `;
+}
+
+async function loadSeats() {
+  const eid = gid('event-select').value;
+  if (!eid) return;
+  const seats = await api('GET', `/api/events/${eid}/seats`);
+  const map = gid('seat-map');
+  map.innerHTML = '';
+  seats.forEach(s => {
+    const d = document.createElement('div');
+    let cls = 'seat ' + s.status;
+    if (selectedSeat === s.seat_id && s.status === 'available') cls += ' selected';
+    d.className = cls;
+    d.onclick = () => {
+      if (s.status !== 'available') return;
+      selectedSeat = s.seat_id;
+      selectedVersion = s.version;
+      gid('sel-seat').value = `${s.seat_id} (row ${s.row}, ₹${s.price})`;
+      loadSeats();
+    };
+    d.innerHTML = `
+      <span class="seat-id">${s.row}${s.num}</span>
+      <span class="seat-price">₹${s.price}</span>
+      ${s.status==='held' && s.hold_expires_in ? `<span class="seat-timer">${Math.max(0,Math.floor(s.hold_expires_in))}s</span>` : ''}
+    `;
+    map.appendChild(d);
+  });
+  loadStats();
+}
+
+async function holdSeat() {
+  if (!selectedSeat) { alert('Select a seat first'); return; }
+  const body = {
+    seat_id: selectedSeat,
+    user_id: gid('user-id').value.trim() || 'user_parth',
+    locking: gid('locking').value,
+    ttl_seconds: parseInt(gid('ttl').value),
+    expected_version: selectedVersion,
+  };
+  const r = await api('POST', '/api/hold', body);
+  if (r.hold_id) {
+    gid('idem-key').value = '';  // a new hold is a new purchase attempt
+    currentHoldId = r.hold_id;
+    gid('hold-id').value = r.hold_id;
+    if (!gid('idem-key').value)
+      gid('idem-key').value = 'ikey_' + Math.random().toString(36).slice(2,10);
+    setStep(2);
+    setResp(r, 'ok');
+  } else {
+    setResp(r, 'err');
+  }
+  loadSeats();
+}
+
+async function confirmBooking() {
+  const holdId = gid('hold-id').value.trim();
+  const idemKey = gid('idem-key').value.trim();
+  if (!holdId) { alert('Hold a seat first'); return; }
+  if (!idemKey) { alert('Idempotency key required'); return; }
+  const body = {
+    hold_id:  holdId,
+    seat_id:  selectedSeat,
+    user_id:  gid('user-id').value.trim() || 'user_parth',
+    idempotency_key: idemKey,
+  };
+  const r = await api('POST', '/api/confirm', body);
+  const ok = r.status === 'confirmed';
+  setResp(r, ok ? 'ok' : 'err');
+  if (ok) {
+    setStep(3);
+    renderSagaLog(r.saga_log);
+    gid('hold-id').value = '';
+    selectedSeat = null;
+    selectedVersion = null;
+    gid('sel-seat').value = '';
+  } else if (r.detail) {
+    renderSagaLog(r.detail?.saga_log || r.saga_log);
+  }
+  loadSeats(); loadBookings(); loadStats();
+}
+
+async function cancelHold() {
+  const holdId = currentHoldId;
+  if (!holdId || !selectedSeat) return;
+  const user = gid('user-id').value.trim() || 'user_parth';
+  const r = await api('DELETE', `/api/hold/${holdId}?seat_id=${selectedSeat}&user_id=${encodeURIComponent(user)}`);
+  setResp(r, r.released ? 'ok' : 'err');
+  currentHoldId = null;
+  gid('hold-id').value = '';
+  setStep(1);
+  loadSeats();
+}
+
+function renderSagaLog(log) {
+  if (!log || !log.steps) return;
+  const el = gid('saga-log');
+  el.innerHTML = `<div style="font-size:11px;color:var(--muted);margin-bottom:8px">Booking ID: <code style="color:var(--accent2)">${log.booking_id||'–'}</code> · Status: <strong style="color:${log.status==='confirmed'?'#10b981':'#ef4444'}">${log.status||'–'}</strong></div>`;
+  (log.steps||[]).forEach(s => {
+    const ok = s.success !== false;
+    const d = document.createElement('div');
+    d.className = 'saga-step';
+    d.innerHTML = `
+      <div class="saga-icon ${ok?'saga-ok':'saga-err'}">${ok?'✓':'✗'}</div>
+      <div>
+        <div style="font-size:12px;font-weight:500">${s.step?.replace(/_/g,' ')}</div>
+        <div style="font-size:10px;color:var(--muted)">${esc(s.reason||'')}</div>
+      </div>
+    `;
+    el.appendChild(d);
+  });
+  if (log.compensations?.length) {
+    const d = document.createElement('div');
+    d.style.cssText = 'font-size:11px;color:#f59e0b;padding:6px 0;border-top:1px solid var(--border);margin-top:4px';
+    d.textContent = '⚠ Compensation: ' + log.compensations.join(', ');
+    el.appendChild(d);
+  }
+}
+
+async function loadBookings() {
+  const r = await api('GET', '/api/bookings');
+  const list = gid('bookings-list');
+  if (!r.bookings?.length) {
+    list.innerHTML = '<div style="padding:20px;text-align:center;color:var(--muted);font-size:12px">No confirmed bookings</div>';
+    return;
+  }
+  list.innerHTML = r.bookings.map(b => `
+    <div style="padding:10px 14px;border-bottom:1px solid var(--border);font-size:12px">
+      <div style="font-weight:600;color:var(--accent2)">${esc(b.booking_id)}</div>
+      <div style="color:var(--muted);margin-top:2px">${esc(b.seat_id)} · ${esc(b.user_id)} · ₹${esc(b.amount)}</div>
+      <div style="font-size:10px;color:var(--success)">charge: ${esc(b.charge_id)} · ${esc(b.locking_used)}</div>
+    </div>
+  `).join('');
+}
+
+async function loadStats() {
+  const r = await api('GET', '/api/bookings');
+  gid('s-bookings').textContent = r.bookings?.length || 0;
+  gid('s-conflicts').textContent = r.occ_conflicts || 0;
+  gid('s-charged').textContent = '₹' + (r.payment_stats?.total_charged || 0);
+}
+
+async function raceTest() {
+  const eid = gid('event-select').value;
+  if (!eid) return;
+  const seats = await api('GET', `/api/events/${eid}/seats`);
+  const avail = seats.filter(s => s.status === 'available');
+  if (!avail.length) { alert('No available seats!'); return; }
+  const seat = avail[0];
+  setResp({ message: 'Simulating race: two users try to book the same seat simultaneously...', seat_id: seat.seat_id }, 'warn');
+  // Two concurrent hold requests for the same seat — OCC will reject one
+  const [r1, r2] = await Promise.all([
+    api('POST', '/api/hold', { seat_id: seat.seat_id, user_id: 'racer_A', locking: 'optimistic', expected_version: seat.version }),
+    api('POST', '/api/hold', { seat_id: seat.seat_id, user_id: 'racer_B', locking: 'optimistic', expected_version: seat.version }),
+  ]);
+  setResp({ 'racer_A': r1, 'racer_B': r2, explanation: 'OCC: version mismatch causes one to fail with 409' }, 'warn');
+  loadSeats(); loadStats();
+}
+
+function setStep(n) {
+  [1,2,3].forEach(i => {
+    gid('step-'+i).className = 'step' + (i < n ? ' done' : i === n ? ' active' : '');
+  });
+}
+
+loadEvents();
+loadBookings();
+setInterval(() => { loadSeats(); loadStats(); }, 8000);
+</script>
+</body>
+</html>
