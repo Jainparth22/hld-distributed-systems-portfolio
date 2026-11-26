@@ -1,0 +1,41 @@
+# Five independent services on one machine, plus Redis. They do not call each other.
+#   SECRET_KEY=<long random value> docker compose up --build
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+  url-shortener:
+    build: ./01_url_shortener
+    ports: ["8001:8001"]
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY first}
+      REDIS_URL: redis://redis:6379/1
+    depends_on: [redis]
+  rate-limiter:
+    build: ./02_rate_limiter
+    ports: ["8002:8002"]
+    environment:
+      REDIS_URL: redis://redis:6379/2
+    depends_on: [redis]
+  chat-node1:
+    build: ./03_chat_app
+    ports: ["8003:8003"]
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY first}
+      REDIS_URL: redis://redis:6379/3
+      NODE_ID: node1
+    depends_on: [redis]
+  chat-node2:
+    build: ./03_chat_app
+    ports: ["8006:8003"]
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY first}
+      REDIS_URL: redis://redis:6379/3
+      NODE_ID: node2
+    depends_on: [redis]
+  news-feed:
+    build: ./04_news_feed
+    ports: ["8004:8004"]
+  ticket-booking:
+    build: ./05_ticket_booking
+    ports: ["8005:8005"]

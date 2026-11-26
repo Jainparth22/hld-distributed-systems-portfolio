@@ -1,0 +1,61 @@
+# Not tested on Render. /tmp storage is erased on restart.
+services:
+  - type: web
+    name: hld-url-shortener
+    runtime: python
+    rootDir: 01_url_shortener
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    plan: free
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DB_PATH
+        value: "/tmp/shortener.db"
+  - type: web
+    name: hld-rate-limiter
+    runtime: python
+    rootDir: 02_rate_limiter
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    plan: free
+    envVars:
+      - key: REDIS_URL
+        value: ""
+  - type: web
+    name: hld-chat-app
+    runtime: python
+    rootDir: 03_chat_app
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    plan: free
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: REDIS_URL
+        value: ""
+  - type: web
+    name: hld-news-feed
+    runtime: python
+    rootDir: 04_news_feed
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    plan: free
+    envVars:
+      - key: DB_PATH
+        value: "/tmp/newsfeed.db"
+  - type: web
+    name: hld-ticket-booking
+    runtime: python
+    rootDir: 05_ticket_booking
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    plan: free
+    envVars:
+      - key: DB_PATH
+        value: "/tmp/bookings.db"
